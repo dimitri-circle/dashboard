@@ -121,14 +121,15 @@ client-visible, non-dismissed work; date-filtered results exclude tasks with no 
 
 The dashboard's Vercel cron route `GET /api/work-manager/slack/guide` is protected by
 `CRON_SECRET`. It checks at 9 AM America/Chicago on weekdays and posts one short,
-top-level command guide per configured channel every other workday. The existing
+top-level command guide in `#developer-requests` every other workday. The design
+channel can still request help with `@task-help`. The existing
 `work_slack_intake_prompts` unique delivery ledger prevents duplicate posts after
 cron retries or concurrent invocations. Uncertain deliveries are not retried
 automatically, so inspect Slack and the ledger before manually recovering one.
 
 `WORK_MANAGER_SLACK_GUIDE_ENABLED` defaults to `false`. Before enabling it in
 production, verify the new commands on the deployed build, the bot's membership
-and active `work_sources` mapping in both channels, `SLACK_BOT_TOKEN`, and the
+and active `work_sources` mapping in the developer channel, `SLACK_BOT_TOKEN`, and the
 two channel-ID environment variables. Pause the previous Codex reminder to avoid
 two senders. To stop future guide posts, set the flag back to `false` and redeploy;
 this does not alter tasks or past messages.
