@@ -16,6 +16,46 @@ test("guide stays off until explicitly enabled", async () => {
   }
 });
 
+test("a scheduled guide posts only to the developer channel when both channels are configured", async (t) => {
+  const previousEnv = process.env;
+  process.env = {
+    ...previousEnv,
+    WORK_MANAGER_SLACK_GUIDE_ENABLED: "true",
+    WORK_MANAGER_SLACK_WORKSPACE_ID: "workspace",
+    WORK_MANAGER_SLACK_CHANNEL_ID: "developer",
+    WORK_MANAGER_SLACK_DESIGN_CHANNEL_ID: "design",
+    SLACK_BOT_TOKEN: "test",
+    SUPABASE_URL: "https://database.invalid",
+    SUPABASE_SECRET_KEY: "test",
+  };
+  t.after(() => { process.env = previousEnv; });
+
+  const recipients: string[] = [];
+  t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init);
+    const url = new URL(request.url);
+    if (url.href === "https://slack.com/api/chat.postMessage") {
+      recipients.push((await request.json()).channel);
+      return Response.json({ ok: true, ts: "123.456" });
+    }
+    assert.equal(url.hostname, "database.invalid");
+    if (url.pathname.endsWith("/work_sources")) {
+      const filter = url.searchParams.get("source_ref") || "";
+      const sources = ["developer", "design"].filter((id) => filter.includes(id));
+      return Response.json(sources.map((id) => ({ id, source_ref: id })));
+    }
+    assert.equal(url.pathname, "/rest/v1/work_slack_intake_prompts");
+    if (request.method === "GET") return Response.json([]);
+    if (request.method === "POST") return Response.json({ id: "delivery" });
+    assert.equal(request.method, "PATCH");
+    return new Response(null, { status: 204 });
+  });
+
+  const result = await runSlackDashboardGuide(new Date("2026-12-09T15:00:00Z"));
+  assert.deepEqual(result, { outcome: "processed", date: "2026-12-09", results: [{ channelId: "developer", outcome: "sent" }] });
+  assert.deepEqual(recipients, ["developer"]);
+});
+
 test("guide sends at 9 AM Central only on workdays", () => {
   assert.equal(guideReminderDate(new Date("2026-09-29T14:00:00Z")), "2026-09-29");
   assert.equal(guideReminderDate(new Date("2026-09-29T15:00:00Z")), null);

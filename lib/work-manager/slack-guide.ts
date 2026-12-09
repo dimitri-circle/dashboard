@@ -70,7 +70,7 @@ export async function runSlackDashboardGuide(now = new Date()) {
   }
 
   const db = getSupabaseAdminClient();
-  const channelIds = [designChannelId, developerChannelId];
+  const channelIds = [developerChannelId];
   const { data: sources, error: sourceError } = await db.from("work_sources")
     .select("id,source_ref")
     .eq("source_kind", "slack")
@@ -78,8 +78,8 @@ export async function runSlackDashboardGuide(now = new Date()) {
     .eq("active", true)
     .in("source_ref", channelIds);
   if (sourceError) throw sourceError;
-  if (!sources || sources.length !== 2 || channelIds.some((channelId) => !sources.some((source) => source.source_ref === channelId))) {
-    throw new Error("Both CircleClick Slack channels need active Work Manager source mappings before reminders can post.");
+  if (!sources || sources.length !== channelIds.length || channelIds.some((channelId) => !sources.some((source) => source.source_ref === channelId))) {
+    throw new Error("The developer channel needs an active Work Manager source mapping before reminders can post.");
   }
 
   const attempts = await Promise.all(channelIds.map(async (channelId) => {
